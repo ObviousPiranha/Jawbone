@@ -64,25 +64,6 @@ public readonly ref struct DualSpan<T>
         }
     }
 
-    public void CopyTo(Span<T> destination)
-    {
-        Second.CopyTo(destination[First.Length..]);
-        First.CopyTo(destination);
-    }
-
-    public void CopyTo(DualSpan<T> destination)
-    {
-        if (destination.First.Length < Length)
-        {
-            Slice(destination.First.Length).CopyTo(destination.Second);
-            Slice(0, destination.First.Length).CopyTo(destination.First);
-        }
-        else
-        {
-            CopyTo(destination.First);
-        }
-    }
-
     public DualSpan<T> Slice(int start)
     {
         if (First.Length <= start)
@@ -106,16 +87,6 @@ public readonly ref struct DualSpan<T>
     {
         var (start, length) = range.GetOffsetAndLength(Length);
         return Slice(start, length);
-    }
-
-    public bool SequenceEqual(
-        ReadOnlySpan<T> span,
-        IEqualityComparer<T>? comparer = null)
-    {
-        return
-            span.Length == Length &&
-            First.SequenceEqual(span[..First.Length], comparer) &&
-            Second.SequenceEqual(span[First.Length..], comparer);
     }
 
     public bool TryGetSpan(out Span<T> result)
@@ -160,10 +131,21 @@ public readonly ref struct DualSpan<T>
             return true;
         }
     }
+
+    public static implicit operator DualSpan<T>(Span<T> span) => new(span);
 }
 
 public static class DualSpan
 {
+    public static bool Overlaps<T>(this DualSpan<T> a, ReadOnlySpan<T> b) => DualReadOnlySpan.Overlaps(a, b);
+    public static bool Overlaps<T>(this DualSpan<T> a, DualReadOnlySpan<T> b) => DualReadOnlySpan.Overlaps(a, b);
+    
+    public static void CopyTo<T>(this DualSpan<T> source, Span<T> destination) =>
+        DualReadOnlySpan.CopyTo(source, destination);
+    
+    public static void CopyTo<T>(this DualSpan<T> source, DualSpan<T> destination) =>
+        DualReadOnlySpan.CopyTo(source, destination);
+    
     public static void CopyTo<T>(
         this ReadOnlySpan<T> source,
         DualSpan<T> destination)
@@ -183,14 +165,22 @@ public static class DualSpan
         this Span<T> source,
         DualSpan<T> destination)
     {
-        if (destination.First.Length < source.Length)
-        {
-            source.Slice(destination.First.Length).CopyTo(destination.Second);
-            source.Slice(0, destination.First.Length).CopyTo(destination.First);
-        }
-        else
-        {
-            source.CopyTo(destination.First);
-        }
+        CopyTo((ReadOnlySpan<T>)source, destination);
+    }
+    
+    public static bool SequenceEqual<T>(
+        this DualSpan<T> dualSpan,
+        ReadOnlySpan<T> span,
+        IEqualityComparer<T>? comparer = null)
+    {
+        return DualReadOnlySpan.SequenceEqual(dualSpan, span, comparer);
+    }
+    
+    public static bool SequenceEqual<T>(
+        this DualSpan<T> a,
+        DualReadOnlySpan<T> b,
+        IEqualityComparer<T>? comparer = null)
+    {
+        return DualReadOnlySpan.SequenceEqual(a, b, comparer);
     }
 }

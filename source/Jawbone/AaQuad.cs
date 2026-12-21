@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Numerics;
 
 namespace Jawbone;
@@ -107,6 +108,27 @@ public static class AaQuad
 
         return result;
     }
+
+    public static bool Overlaps(AaQuad<Vector2> a, AaQuad<Vector2> b)
+    {
+        Debug.Assert(NeverDescends(a));
+        Debug.Assert(NeverDescends(b));
+        var misses =
+            a.C.X <= b.A.X ||
+            b.C.X <= a.A.X ||
+            a.C.Y <= b.A.Y ||
+            b.C.Y <= a.A.Y;
+        return !misses;
+    }
+
+    public static bool NeverDescends(AaQuad<Vector2> aaq)
+    {
+        var result = aaq.A.X <= aaq.C.X && aaq.A.Y <= aaq.C.Y;
+        return result;
+    }
+
+    public static bool NeverDescends(Vector2 a, Vector2 b) =>
+        a.X <= b.X && a.Y <= b.Y;
 
     public static Vector2 Size(this AaQuad<Vector2> aaq) => Vector2.Abs(aaq.C - aaq.A);
     public static float Width(this AaQuad<Vector2> aaq) => aaq.C.X - aaq.A.X;

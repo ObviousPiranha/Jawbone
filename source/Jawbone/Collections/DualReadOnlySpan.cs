@@ -38,25 +38,6 @@ public readonly ref struct DualReadOnlySpan<T>
         Second = dualSpan.Second;
     }
 
-    public void CopyTo(Span<T> destination)
-    {
-        Second.CopyTo(destination[First.Length..]);
-        First.CopyTo(destination);
-    }
-
-    public void CopyTo(DualSpan<T> destination)
-    {
-        if (destination.First.Length < Length)
-        {
-            Slice(destination.First.Length).CopyTo(destination.Second);
-            Slice(0, destination.First.Length).CopyTo(destination.First);
-        }
-        else
-        {
-            CopyTo(destination.First);
-        }
-    }
-
     public DualReadOnlySpan<T> Slice(int start)
     {
         if (First.Length <= start)
@@ -80,16 +61,6 @@ public readonly ref struct DualReadOnlySpan<T>
     {
         var (start, length) = range.GetOffsetAndLength(Length);
         return Slice(start, length);
-    }
-
-    public bool SequenceEqual(
-        ReadOnlySpan<T> span,
-        IEqualityComparer<T>? comparer = null)
-    {
-        return
-            span.Length == Length &&
-            First.SequenceEqual(span[..First.Length], comparer) &&
-            Second.SequenceEqual(span[First.Length..], comparer);
     }
 
     public bool TryGetSpan(out ReadOnlySpan<T> result)
@@ -135,10 +106,96 @@ public readonly ref struct DualReadOnlySpan<T>
         }
     }
 
+    public static implicit operator DualReadOnlySpan<T>(Span<T> span) => new(span);
+    public static implicit operator DualReadOnlySpan<T>(ReadOnlySpan<T> span) => new(span);
     public static implicit operator DualReadOnlySpan<T>(DualSpan<T> dualSpan) => new(dualSpan);
 }
 
 public static class DualReadOnlySpan
 {
     public static DualReadOnlySpan<T> AsReadOnly<T>(this DualSpan<T> dualSpan) => dualSpan;
+
+    public static bool Overlaps<T>(this DualReadOnlySpan<T> a, ReadOnlySpan<T> b)
+    {
+        return a.First.Overlaps(b) || a.Second.Overlaps(b);
+    }
+
+    public static bool Overlaps<T>(this DualReadOnlySpan<T> a, DualReadOnlySpan<T> b)
+    {
+        return
+            a.First.Overlaps(b.First) ||
+            a.First.Overlaps(b.Second) ||
+            a.Second.Overlaps(b.First) ||
+            a.Second.Overlaps(b.Second);
+    }
+
+    public static void CopyTo<T>(this DualReadOnlySpan<T> source, Span<T> destination)
+    {
+        source.Second.CopyTo(destination[source.First.Length..]);
+        source.First.CopyTo(destination);
+    }
+    
+    public static void CopyTo<T>(this DualReadOnlySpan<T> source, DualSpan<T> destination)
+    {
+        if (destination.First.Length < source.Length)
+        {
+            source.Slice(destination.First.Length).CopyTo(destination.Second);
+            source.Slice(0, destination.First.Length).CopyTo(destination.First);
+        }
+        else
+        {
+            source.CopyTo(destination.First);
+        }
+    }
+    
+    public static bool SequenceEqual<T>(
+        this DualReadOnlySpan<T> a,
+        ReadOnlySpan<T> b,
+        IEqualityComparer<T>? comparer = null)
+    {
+        return
+            b.Length == a.Length &&
+            a.First.SequenceEqual(b[..a.First.Length], comparer) &&
+            a.Second.SequenceEqual(b[a.First.Length..], comparer);
+    }
+    
+    public static bool SequenceEqual<T>(
+        this DualReadOnlySpan<T> a,
+        DualReadOnlySpan<T> b,
+        IEqualityComparer<T>? comparer = null)
+    {
+        if (a.Length != b.Length)
+            return false;
+        if (a.Length == 0)
+            return true;
+
+        if (a.First.Length < b.First.Length)
+        {
+            return ThreeSegmentsEqual(a, b, comparer);
+        }
+        else if (b.First.Length < a.First.Length)
+        {
+            return ThreeSegmentsEqual(b, a, comparer);
+        }
+        else
+        {
+            return
+                a.First.SequenceEqual(b.First, comparer) &&
+                a.Second.SequenceEqual(b.Second, comparer);
+        }
+    }
+
+    private static bool ThreeSegmentsEqual<T>(
+        DualReadOnlySpan<T> a,
+        DualReadOnlySpan<T> b,
+        IEqualityComparer<T>? comparer)
+    {
+        var left = a.First.Length;
+        var middle = b.First.Length - left;
+        var result =
+            a.First.SequenceEqual(b.First[..left], comparer) &&
+            a.Second[..middle].SequenceEqual(b.First[left..], comparer) &&
+            a.Second[middle..].SequenceEqual(b.Second, comparer);
+        return result;
+    }
 }
