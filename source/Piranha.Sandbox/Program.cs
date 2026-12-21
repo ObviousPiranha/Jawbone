@@ -27,6 +27,8 @@ class Program
             Console.WriteLine(list);
             list.PushBack(200, 201);
             Console.WriteLine(list);
+	    list.PushBack(202);
+	    Console.WriteLine(list);
 
             var array = Enumerable.Range(0, 16).ToArray();
             var n = 4;

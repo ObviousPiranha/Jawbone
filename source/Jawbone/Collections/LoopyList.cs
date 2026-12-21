@@ -393,42 +393,89 @@ public sealed class LoopyList<T>
         }
     }
 
-    public override string ToString()
+    public void AppendTo(StringBuilder builder)
     {
         if (Capacity == 0)
-            return "([])";
-        if (Count == 0)
         {
-            var body = string.Join(',', Enumerable.Range(0, Capacity).Select(_ => '_'));
-            return $"([]{body})";
+            builder.Append("([])");
+            return;
         }
 
-        var builder = new StringBuilder("(");
-        var end = GetIndex(Count);
-        var last = GetIndex(Count - 1);
-        if (end <= _begin)
+        AppendContentTo(builder);
+    }
+
+    private void AppendContentTo(StringBuilder builder)
+    {
+        if (Count == 0)
         {
-            for (int i = 0; i < Capacity; ++i)
+            builder.Append("([]_");
+            for (int i = 1; i < Capacity; ++i)
+                builder.Append(",_");
+            builder.Append(')');
+            return;
+        }
+        
+        builder.Append('(');
+        var end = GetIndex(Count);
+        if (0 < end && end <= _begin)
+        {
+            builder.Append(_data[0]?.ToString());
+            for (int i = 1; i < end; ++i)
             {
                 builder
-                    .Append(0 < i ? "," : "")
-                    .Append(i == _begin ? "[" : "")
-                    .Append(end <= i && i < _begin ? "_" : _data[i]?.ToString())
-                    .Append(i == last ? "]" : "");
+                    .Append(',')
+                    .Append(_data[i]?.ToString());
+            }
+
+            builder.Append(']');
+
+            for (int i = end; i < _begin; ++i)
+                builder.Append(",_");
+
+            builder
+                .Append(",[")
+                .Append(_data[_begin]?.ToString());
+
+            for (int i = _begin + 1; i < Capacity; ++i)
+            {
+                builder
+                    .Append(',')
+                    .Append(_data[i]?.ToString());
             }
         }
         else
         {
-            for (int i = 0; i < Capacity; ++i)
+            if (end == 0)
+                end = Capacity;
+            for (int i = 0; i < _begin; ++i)
+                builder.Append("_,");
+
+            builder
+                .Append('[')
+                .Append(_data[_begin]?.ToString());
+
+            for (int i = _begin + 1; i < end; ++i)
             {
                 builder
-                    .Append(0 < i ? "," : "")
-                    .Append(i == _begin ? "[" : "")
-                    .Append(_begin <= i && i < end ? _data[i]?.ToString() : "_")
-                    .Append(i == last ? "]" : "");
+                    .Append(',')
+                    .Append(_data[i]?.ToString());
             }
+
+            builder.Append(']');
+
+            for (int i = end; i < Capacity; ++i)
+                builder.Append(",_");
         }
-        return builder.Append(')').ToString();
+        builder.Append(')');
+    }
+
+    public override string ToString()
+    {
+        if (Capacity == 0)
+            return "([])";
+        var builder = new StringBuilder();
+        AppendContentTo(builder);
+        return builder.ToString();
     }
 }
 
