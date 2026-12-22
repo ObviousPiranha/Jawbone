@@ -481,5 +481,7 @@ public sealed class LoopyList<T>
 
 public static class LoopyList
 {
-    public static bool IsNullOrEmpty<T>([NotNullWhen(false)] this LoopyList<T>? list) => list is null || list.IsEmpty;
+    public static bool IsNullOrEmpty<T>(
+        [NotNullWhen(false)] this LoopyList<T>? list
+        ) => list is null || list.IsEmpty;
 }

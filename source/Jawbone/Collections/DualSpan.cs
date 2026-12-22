@@ -46,24 +46,6 @@ public readonly ref struct DualSpan<T>
         Second.Fill(value);
     }
 
-    public void Reverse()
-    {
-        if (TryGetSpan(out var span))
-        {
-            span.Reverse();
-            return;
-        }
-
-        var ii = Length;
-        var n = ii / 2;
-        for (int i = 0; i < n; ++i)
-        {
-            var swapValue = this[i];
-            this[i] = this[--ii];
-            this[ii] = swapValue;
-        }
-    }
-
     public DualSpan<T> Slice(int start)
     {
         if (First.Length <= start)
@@ -182,5 +164,28 @@ public static class DualSpan
         IEqualityComparer<T>? comparer = null)
     {
         return DualReadOnlySpan.SequenceEqual(a, b, comparer);
+    }
+    
+    public static void Reverse<T>(this DualSpan<T> dualSpan)
+    {
+        int edges;
+        if (dualSpan.Second.Length < dualSpan.First.Length)
+        {
+            edges = dualSpan.Second.Length;
+            dualSpan.First[edges..].Reverse();
+        }
+        else
+        {
+            edges = dualSpan.First.Length;
+            dualSpan.Second[..^edges].Reverse();
+        }
+        
+        for (int i = 0; i < edges; ++i)
+        {
+            var ii = dualSpan.Second.Length - 1 - i;
+            var swapValue = dualSpan.First[i];
+            dualSpan.First[i] = dualSpan.Second[ii];
+            dualSpan.Second[ii] = swapValue;
+        }
     }
 }
