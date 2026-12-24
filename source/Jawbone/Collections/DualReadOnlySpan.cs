@@ -10,6 +10,7 @@ public readonly ref struct DualReadOnlySpan<T>
     public int Length => First.Length + Second.Length;
     public bool IsEmpty => First.IsEmpty && Second.IsEmpty;
     public bool IsContiguous => Second.IsEmpty || First.IsEmpty;
+    public bool Overlaps => First.Overlaps(Second);
 
     public ref readonly T this[int index]
     {
@@ -109,6 +110,13 @@ public readonly ref struct DualReadOnlySpan<T>
     public static implicit operator DualReadOnlySpan<T>(Span<T> span) => new(span);
     public static implicit operator DualReadOnlySpan<T>(ReadOnlySpan<T> span) => new(span);
     public static implicit operator DualReadOnlySpan<T>(DualSpan<T> dualSpan) => new(dualSpan);
+    
+    public static explicit operator ReadOnlySpan<T>(DualReadOnlySpan<T> dualSpan)
+    {
+        if (!dualSpan.TryGetSpan(out var result))
+            DualSpan.ThrowNoncontiguous();
+        return result;
+    }
 }
 
 public static class DualReadOnlySpan
@@ -127,20 +135,11 @@ public static class DualReadOnlySpan
             result.AsSpan(dualSpan.First.Length));
         return result;
     }
+    public static bool Overlaps<T>(this DualReadOnlySpan<T> a, ReadOnlySpan<T> b) =>
+        a.First.Overlaps(b) || a.Second.Overlaps(b);
 
-    public static bool Overlaps<T>(this DualReadOnlySpan<T> a, ReadOnlySpan<T> b)
-    {
-        return a.First.Overlaps(b) || a.Second.Overlaps(b);
-    }
-
-    public static bool Overlaps<T>(this DualReadOnlySpan<T> a, DualReadOnlySpan<T> b)
-    {
-        return
-            a.First.Overlaps(b.First) ||
-            a.First.Overlaps(b.Second) ||
-            a.Second.Overlaps(b.First) ||
-            a.Second.Overlaps(b.Second);
-    }
+    public static bool Overlaps<T>(this DualReadOnlySpan<T> a, DualReadOnlySpan<T> b) =>
+        Overlaps(a, b.First) || Overlaps(a, b.Second);
 
     public static void CopyTo<T>(this DualReadOnlySpan<T> source, Span<T> destination)
     {

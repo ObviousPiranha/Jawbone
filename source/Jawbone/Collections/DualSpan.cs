@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Jawbone;
 
@@ -10,6 +11,7 @@ public readonly ref struct DualSpan<T>
     public int Length => First.Length + Second.Length;
     public bool IsEmpty => First.IsEmpty && Second.IsEmpty;
     public bool IsContiguous => Second.IsEmpty || First.IsEmpty;
+    public bool Overlaps => First.Overlaps(Second);
 
     public ref T this[int index]
     {
@@ -115,6 +117,15 @@ public readonly ref struct DualSpan<T>
     }
 
     public static implicit operator DualSpan<T>(Span<T> span) => new(span);
+
+    public static explicit operator Span<T>(DualSpan<T> dualSpan)
+    {
+        if (!dualSpan.TryGetSpan(out var result))
+            DualSpan.ThrowNoncontiguous();
+        return result;
+    }
+
+    public static explicit operator ReadOnlySpan<T>(DualSpan<T> dualSpan) => (Span<T>)dualSpan;
 }
 
 public static class DualSpan
@@ -122,6 +133,7 @@ public static class DualSpan
     public static DualSpan<T> Create<T>(Span<T> first) => new(first);
     public static DualSpan<T> Create<T>(Span<T> first, Span<T> second) => new(first, second);
     public static T[] ToArray<T>(this DualSpan<T> dualSpan) => DualReadOnlySpan.ToArray<T>(dualSpan);
+
     public static bool Overlaps<T>(this DualSpan<T> a, ReadOnlySpan<T> b) => DualReadOnlySpan.Overlaps(a, b);
     public static bool Overlaps<T>(this DualSpan<T> a, DualReadOnlySpan<T> b) => DualReadOnlySpan.Overlaps(a, b);
     
@@ -190,5 +202,11 @@ public static class DualSpan
             dualSpan.First[i] = dualSpan.Second[ii];
             dualSpan.Second[ii] = swapValue;
         }
+    }
+
+    [DoesNotReturn]
+    internal static void ThrowNoncontiguous()
+    {
+        throw new InvalidOperationException("Dual span is noncontiguous.");
     }
 }
