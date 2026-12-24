@@ -113,7 +113,20 @@ public readonly ref struct DualReadOnlySpan<T>
 
 public static class DualReadOnlySpan
 {
+    public static DualReadOnlySpan<T> Create<T>(ReadOnlySpan<T> first) => new(first);
+    public static DualReadOnlySpan<T> Create<T>(ReadOnlySpan<T> first, ReadOnlySpan<T> second) => new(first, second);
     public static DualReadOnlySpan<T> AsReadOnly<T>(this DualSpan<T> dualSpan) => dualSpan;
+
+    public static T[] ToArray<T>(this DualReadOnlySpan<T> dualSpan)
+    {
+        if (dualSpan.IsEmpty)
+            return [];
+        var result = new T[dualSpan.Length];
+        dualSpan.First.CopyTo(result);
+        dualSpan.Second.CopyTo(
+            result.AsSpan(dualSpan.First.Length));
+        return result;
+    }
 
     public static bool Overlaps<T>(this DualReadOnlySpan<T> a, ReadOnlySpan<T> b)
     {

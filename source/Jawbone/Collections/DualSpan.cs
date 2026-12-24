@@ -119,6 +119,9 @@ public readonly ref struct DualSpan<T>
 
 public static class DualSpan
 {
+    public static DualSpan<T> Create<T>(Span<T> first) => new(first);
+    public static DualSpan<T> Create<T>(Span<T> first, Span<T> second) => new(first, second);
+    public static T[] ToArray<T>(this DualSpan<T> dualSpan) => DualReadOnlySpan.ToArray<T>(dualSpan);
     public static bool Overlaps<T>(this DualSpan<T> a, ReadOnlySpan<T> b) => DualReadOnlySpan.Overlaps(a, b);
     public static bool Overlaps<T>(this DualSpan<T> a, DualReadOnlySpan<T> b) => DualReadOnlySpan.Overlaps(a, b);
     

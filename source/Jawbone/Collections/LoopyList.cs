@@ -92,12 +92,12 @@ public sealed class LoopyList<T>
         if (count == 0)
             return default;
         var begin = GetIndex(start);
-        var end = GetIndex(start + count);
-        if (end <= begin && 0 < end)
+        var end = begin + count;
+        if (Capacity < end)
         {
             var result = new DualSpan<T>(
                 _data.AsSpan(begin),
-                _data.AsSpan(0, end));
+                _data.AsSpan(0, end & Mask));
             return result;
         }
         else
@@ -165,6 +165,11 @@ public sealed class LoopyList<T>
         ++Count;
     }
 
+    /// <summary>
+    /// Push multiple items to the front of the queue, maintaining the order of elements.
+    /// For example, if the queue has [4 5 6], pushing [1 2 3] to the front results in [1 2 3 4 5 6].
+    /// </summary>
+    /// <param name="items">The elements to add to the front of the list.</param>
     public void PushAllFront(params ReadOnlySpan<T> items)
     {
         if (items.IsEmpty)
@@ -185,6 +190,11 @@ public sealed class LoopyList<T>
         Count += items.Length;
     }
 
+    /// <summary>
+    /// Push multiple items to the front of the queue, maintaining the order of elements.
+    /// For example, if the queue has [4 5 6], pushing [1 2 3] to the front results in [1 2 3 4 5 6].
+    /// </summary>
+    /// <param name="items">The elements to add to the front of the list.</param>
     public void PushAllFront(IEnumerable<T> items)
     {
         if (SpanReader.TryGetSpan(items, out var span))
@@ -203,12 +213,22 @@ public sealed class LoopyList<T>
         }
     }
 
+    /// <summary>
+    /// Push multiple items to the front of the queue one at a time.
+    /// For example, if the queue has [4 5 6], pushing [1 2 3] to the front results in [3 2 1 4 5 6].
+    /// </summary>
+    /// <param name="items">The elements to add to the list.</param>
     public void PushEachFront(params ReadOnlySpan<T> items)
     {
         PushAllFront(items);
         GetSpan(0, items.Length).Reverse();
     }
 
+    /// <summary>
+    /// Push multiple items to the front of the queue one at a time.
+    /// For example, if the queue has [4 5 6], pushing [1 2 3] to the front results in [3 2 1 4 5 6].
+    /// </summary>
+    /// <param name="items">The elements to add to the list.</param>
     public void PushEachFront(IEnumerable<T> items)
     {
         if (SpanReader.TryGetSpan(items, out var span))
@@ -234,7 +254,23 @@ public sealed class LoopyList<T>
         return result;
     }
 
-    public void PopBackWhile(Predicate<T> predicate) => PopBackWhile(predicate, static (item, state) => state.Invoke(item));
+    public void PopBackWhile(Predicate<T> predicate)
+    {
+        if (Count == 0)
+            return;
+        var last = GetIndex(Count - 1);
+        while (0 < Count && predicate.Invoke(_data[last]))
+        {
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+                _data[last] = default!;
+            last = (last - 1) & Mask;
+            --Count;
+        }
+
+        if (Count == 0)
+            _begin = 0;
+    }
+    
     public void PopBackWhile<TState>(TState arg, Func<T, TState, bool> predicate)
     {
         if (Count == 0)
@@ -277,7 +313,20 @@ public sealed class LoopyList<T>
         return result;
     }
 
-    public void PopFrontWhile(Predicate<T> predicate) => PopFrontWhile(predicate, static (item, state) => state.Invoke(item));
+    public void PopFrontWhile(Predicate<T> predicate)
+    {
+        while (0 < Count && predicate.Invoke(_data[_begin]))
+        {
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+                _data[_begin] = default!;
+            _begin = GetIndex(1);
+            --Count;
+        }
+
+        if (Count == 0)
+            _begin = 0;
+    }
+    
     public void PopFrontWhile<TState>(TState arg, Func<T, TState, bool> predicate)
     {
         while (0 < Count && predicate.Invoke(_data[_begin], arg))
@@ -290,22 +339,6 @@ public sealed class LoopyList<T>
 
         if (Count == 0)
             _begin = 0;
-    }
-
-    public Span<T> AsContiguousSpan()
-    {
-        if (!IsContiguous)
-        {
-            var span = _data.AsSpan();
-            var n = _data.Length - _begin;
-            span.Reverse();
-            span[..n].Reverse();
-            span[n..].Reverse();
-            _begin = 0;
-        }
-
-        Debug.Assert(IsContiguous);
-        return _data.AsSpan(_begin, Count);
     }
 
     public void RemoveFront(int count)
@@ -397,7 +430,7 @@ public sealed class LoopyList<T>
     {
         if (Capacity == 0)
         {
-            builder.Append("([])");
+            builder.Append("()");
             return;
         }
 
@@ -408,7 +441,7 @@ public sealed class LoopyList<T>
     {
         if (Count == 0)
         {
-            builder.Append("([]_");
+            builder.Append("(_");
             for (int i = 1; i < Capacity; ++i)
                 builder.Append(",_");
             builder.Append(')');
@@ -416,9 +449,10 @@ public sealed class LoopyList<T>
         }
         
         builder.Append('(');
-        var end = GetIndex(Count);
-        if (0 < end && end <= _begin)
+        var end = _begin + Count;
+        if (Capacity < end)
         {
+            end &= Mask;
             builder.Append(_data[0]?.ToString());
             for (int i = 1; i < end; ++i)
             {
@@ -445,8 +479,6 @@ public sealed class LoopyList<T>
         }
         else
         {
-            if (end == 0)
-                end = Capacity;
             for (int i = 0; i < _begin; ++i)
                 builder.Append("_,");
 
@@ -472,7 +504,7 @@ public sealed class LoopyList<T>
     public override string ToString()
     {
         if (Capacity == 0)
-            return "([])";
+            return "()";
         var builder = new StringBuilder();
         AppendContentTo(builder);
         return builder.ToString();
