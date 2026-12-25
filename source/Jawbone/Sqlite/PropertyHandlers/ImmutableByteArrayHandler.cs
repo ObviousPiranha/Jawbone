@@ -14,6 +14,6 @@ class ImmutableByteArrayHandler : ITypeHandler<ImmutableArray<byte>>
     public ImmutableArray<byte> LoadProperty(SqliteReader reader, int index)
     {
         var blob = reader.ColumnBlob(index);
-        return ImmutableArrayFactory.Create(blob);
+        return ImmutableArray.Create(blob);
     }
 }

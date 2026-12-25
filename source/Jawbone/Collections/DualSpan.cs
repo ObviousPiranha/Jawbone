@@ -165,6 +165,27 @@ public static class DualSpan
         CopyTo((ReadOnlySpan<T>)source, destination);
     }
     
+    public static void Fill<T>(
+        this DualSpan<T> dualSpan,
+        Func<int, T> factory)
+    {
+        for (int i = 0; i < dualSpan.First.Length; ++i)
+            dualSpan.First[i] = factory.Invoke(i);
+        for (int i = 0; i < dualSpan.Second.Length; ++i)
+            dualSpan.Second[i] = factory.Invoke(dualSpan.First.Length + i);
+    }
+
+    public static void Fill<T, TState>(
+        this DualSpan<T> dualSpan,
+        TState state,
+        Func<int, TState, T> factory)
+    {
+        for (int i = 0; i < dualSpan.First.Length; ++i)
+            dualSpan.First[i] = factory.Invoke(i, state);
+        for (int i = 0; i < dualSpan.Second.Length; ++i)
+            dualSpan.Second[i] = factory.Invoke(dualSpan.First.Length + i, state);
+    }
+    
     public static bool SequenceEqual<T>(
         this DualSpan<T> dualSpan,
         ReadOnlySpan<T> span,

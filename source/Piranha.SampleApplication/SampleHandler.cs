@@ -133,7 +133,7 @@ class SampleHandler : ISdlEventHandler, IDisposable
             out var h,
             out _,
             4);
-        var span = pixelBytes.ToReadOnlySpan<byte>(w * h * 4);
+        var span = SpanReader.CreateSpan<byte>(pixelBytes, w * h * 4);
 
         _gl.TexImage2D(
             Target,
@@ -189,7 +189,7 @@ class SampleHandler : ISdlEventHandler, IDisposable
             _audioManager.PrepareAudio(
                 sampleRate,
                 channelCount,
-                output.ToReadOnlySpan<short>(samples * channelCount));
+                SpanReader.CreateSpan<short>(output, samples * channelCount));
         }
         finally
         {

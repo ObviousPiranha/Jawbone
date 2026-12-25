@@ -135,6 +135,7 @@ public static class DualReadOnlySpan
             result.AsSpan(dualSpan.First.Length));
         return result;
     }
+    
     public static bool Overlaps<T>(this DualReadOnlySpan<T> a, ReadOnlySpan<T> b) =>
         a.First.Overlaps(b) || a.Second.Overlaps(b);
 
