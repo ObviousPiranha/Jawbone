@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 
@@ -49,7 +48,7 @@ public sealed class LoopyList<T>
         set => this[index.GetOffset(Count)] = value;
     }
 
-    public DualSpan<T> this[Range range] => AsSpan(range);
+    public SpanDyad<T> this[Range range] => GetSpan()[range];
 
     public bool IsContiguous => (_begin + Count) <= Capacity;
 
@@ -63,31 +62,27 @@ public sealed class LoopyList<T>
         GrowTo(minCapacity);
     }
 
-    public DualSpan<T> AsSpan() => GetSpan(0, Count);
-
-    public DualSpan<T> AsSpan(Range range)
+    internal SpanDyad<T> GetSpan()
     {
-        var (start, count) = range.GetOffsetAndLength(Count);
-        return AsSpan(start, count);
+        if (Count == 0)
+            return default;
+        var end = _begin + Count;
+        if (Capacity < end)
+        {
+            var result = new SpanDyad<T>(
+                _data.AsSpan(_begin),
+                _data.AsSpan(0, end & Mask));
+            return result;
+        }
+        else
+        {
+            var result = new SpanDyad<T>(
+                _data.AsSpan(_begin..end));
+            return result;
+        }
     }
 
-    public DualSpan<T> AsSpan(int start)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(start);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(start, Count);
-        return GetSpan(start, Count - start);
-    }
-
-    public DualSpan<T> AsSpan(int start, int count)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(start);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(start, Count);
-        ArgumentOutOfRangeException.ThrowIfNegative(count);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(start + count, Count);
-        return GetSpan(start, count);
-    }
-
-    private DualSpan<T> GetSpan(int start, int count)
+    private SpanDyad<T> GetSpan(int start, int count)
     {
         if (count == 0)
             return default;
@@ -95,15 +90,33 @@ public sealed class LoopyList<T>
         var end = begin + count;
         if (Capacity < end)
         {
-            var result = new DualSpan<T>(
+            var result = new SpanDyad<T>(
                 _data.AsSpan(begin),
                 _data.AsSpan(0, end & Mask));
             return result;
         }
         else
         {
-            var result = new DualSpan<T>(
+            var result = new SpanDyad<T>(
                 _data.AsSpan(begin, count));
+            return result;
+        }
+    }
+    
+    private SpanDyad<T> GetFreeSpan()
+    {
+        var end = GetIndex(Count);
+        if (end < _begin)
+        {
+            var result = new SpanDyad<T>(
+                _data.AsSpan(end.._begin));
+            return result;
+        }
+        else
+        {
+            var result = new SpanDyad<T>(
+                _data.AsSpan(end),
+                _data.AsSpan(0, _begin));
             return result;
         }
     }
@@ -111,7 +124,7 @@ public sealed class LoopyList<T>
     public void Clear()
     {
         if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
-            AsSpan().Clear();
+            GetSpan().Clear();
         _begin = 0;
         Count = 0;
     }
@@ -119,8 +132,9 @@ public sealed class LoopyList<T>
     public void PushBack(T item)
     {
         EnsureCapacityFor(1);
-        var privateIndex = GetIndex(Count++);
+        var privateIndex = GetIndex(Count);
         _data[privateIndex] = item;
+        ++Count;
     }
 
     public void PushBack(params ReadOnlySpan<T> items)
@@ -128,17 +142,18 @@ public sealed class LoopyList<T>
         if (items.IsEmpty)
             return;
         EnsureCapacityFor(items.Length);
-        var end = GetIndex(Count);
-        var backCapacity = Capacity - end;
-        if (items.Length <= backCapacity)
-        {
-            items.CopyTo(_data.AsSpan(end));
-        }
-        else
-        {
-            items[..backCapacity].CopyTo(_data.AsSpan(end));
-            items[backCapacity..].CopyTo(_data);
-        }
+        var free = GetFreeSpan();
+        items.CopyTo(free);
+        Count += items.Length;
+    }
+    
+    public void PushBack(ReadOnlySpanDyad<T> items)
+    {
+        if (items.IsEmpty)
+            return;
+        EnsureCapacityFor(items.Length);
+        var free = GetFreeSpan();
+        items.CopyTo(free);
         Count += items.Length;
     }
 
@@ -175,18 +190,25 @@ public sealed class LoopyList<T>
         if (items.IsEmpty)
             return;
         EnsureCapacityFor(items.Length);
-        if (items.Length <= _begin)
-        {
-            _begin -= items.Length;
-            items.CopyTo(_data.AsSpan(_begin));
-        }
-        else
-        {
-            var n = items.Length - _begin;
-            _begin += Capacity - items.Length;
-            items[n..].CopyTo(_data);
-            items[..n].CopyTo(_data.AsSpan(_begin));
-        }
+        var free = GetFreeSpan();
+        items.CopyTo(free[^items.Length..]);
+        _begin = GetIndex(-items.Length);
+        Count += items.Length;
+    }
+    
+    /// <summary>
+    /// Push multiple items to the front of the queue, maintaining the order of elements.
+    /// For example, if the queue has [4 5 6], pushing [1 2 3] to the front results in [1 2 3 4 5 6].
+    /// </summary>
+    /// <param name="items">The elements to add to the front of the list.</param>
+    public void PushAllFront(ReadOnlySpanDyad<T> items)
+    {
+        if (items.IsEmpty)
+            return;
+        EnsureCapacityFor(items.Length);
+        var free = GetFreeSpan();
+        items.CopyTo(free[^items.Length..]);
+        _begin = GetIndex(-items.Length);
         Count += items.Length;
     }
 
@@ -209,7 +231,8 @@ public sealed class LoopyList<T>
                 PushFront(item);
                 ++count;
             }
-            GetSpan(0, count).Reverse();
+            var pushed = GetSpan(0, count);
+            pushed.Reverse();
         }
     }
 
@@ -221,7 +244,20 @@ public sealed class LoopyList<T>
     public void PushEachFront(params ReadOnlySpan<T> items)
     {
         PushAllFront(items);
-        GetSpan(0, items.Length).Reverse();
+        var pushed = GetSpan(0, items.Length);
+        pushed.Reverse();
+    }
+    
+    /// <summary>
+    /// Push multiple items to the front of the queue one at a time.
+    /// For example, if the queue has [4 5 6], pushing [1 2 3] to the front results in [3 2 1 4 5 6].
+    /// </summary>
+    /// <param name="items">The elements to add to the list.</param>
+    public void PushEachFront(ReadOnlySpanDyad<T> items)
+    {
+        PushAllFront(items);
+        var pushed = GetSpan(0, items.Length);
+        pushed.Reverse();
     }
 
     /// <summary>
@@ -254,40 +290,6 @@ public sealed class LoopyList<T>
         return result;
     }
 
-    public void PopBackWhile(Predicate<T> predicate)
-    {
-        if (Count == 0)
-            return;
-        var last = GetIndex(Count - 1);
-        while (0 < Count && predicate.Invoke(_data[last]))
-        {
-            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
-                _data[last] = default!;
-            last = (last - 1) & Mask;
-            --Count;
-        }
-
-        if (Count == 0)
-            _begin = 0;
-    }
-    
-    public void PopBackWhile<TState>(TState arg, Func<T, TState, bool> predicate)
-    {
-        if (Count == 0)
-            return;
-        var last = GetIndex(Count - 1);
-        while (0 < Count && predicate.Invoke(_data[last], arg))
-        {
-            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
-                _data[last] = default!;
-            last = (last - 1) & Mask;
-            --Count;
-        }
-
-        if (Count == 0)
-            _begin = 0;
-    }
-
     public bool TryPopFront([MaybeNullWhen(false)] out T item)
     {
         if (Count == 0)
@@ -311,34 +313,6 @@ public sealed class LoopyList<T>
             _data[_begin] = default!;
         _begin = --Count == 0 ? 0 : GetIndex(1);
         return result;
-    }
-
-    public void PopFrontWhile(Predicate<T> predicate)
-    {
-        while (0 < Count && predicate.Invoke(_data[_begin]))
-        {
-            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
-                _data[_begin] = default!;
-            _begin = GetIndex(1);
-            --Count;
-        }
-
-        if (Count == 0)
-            _begin = 0;
-    }
-    
-    public void PopFrontWhile<TState>(TState arg, Func<T, TState, bool> predicate)
-    {
-        while (0 < Count && predicate.Invoke(_data[_begin], arg))
-        {
-            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
-                _data[_begin] = default!;
-            _begin = GetIndex(1);
-            --Count;
-        }
-
-        if (Count == 0)
-            _begin = 0;
     }
 
     public void RemoveFront(int count)
@@ -403,7 +377,7 @@ public sealed class LoopyList<T>
             nextCapacity *= 2;
         Debug.Assert((nextCapacity & (nextCapacity - 1)) == 0);
         var data = new T[nextCapacity];
-        AsSpan().CopyTo(data);
+        GetSpan().CopyTo(data);
         _data = data;
         _begin = 0;
     }
@@ -509,11 +483,15 @@ public sealed class LoopyList<T>
         AppendContentTo(builder);
         return builder.ToString();
     }
+
+    public static implicit operator SpanDyad<T>(LoopyList<T>? list) => list.AsSpan();
+    public static implicit operator ReadOnlySpanDyad<T>(LoopyList<T>? list) => list.AsSpan();
 }
 
 public static class LoopyList
 {
-    public static bool IsNullOrEmpty<T>(
-        [NotNullWhen(false)] this LoopyList<T>? list
-        ) => list is null || list.IsEmpty;
+    public static SpanDyad<T> AsSpan<T>(this LoopyList<T>? list) => list is null ? default : list.GetSpan();
+    public static SpanDyad<T> AsSpan<T>(this LoopyList<T>? list, Range range) => AsSpan(list)[range];
+    public static SpanDyad<T> AsSpan<T>(this LoopyList<T>? list, int start) => AsSpan(list).Slice(start);
+    public static SpanDyad<T> AsSpan<T>(this LoopyList<T>? list, int start, int count) => AsSpan(list).Slice(start, count);
 }

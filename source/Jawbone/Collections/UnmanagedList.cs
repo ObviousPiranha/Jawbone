@@ -108,7 +108,7 @@ public sealed class UnmanagedList<T> : IUnmanagedList, IBufferWriter<T> where T 
         Count += items.Length;
     }
 
-    public void AddAll(DualReadOnlySpan<T> items)
+    public void AddAll(ReadOnlySpanDyad<T> items)
     {
         EnsureCapacityFor(items.Length);
         items.CopyTo(_items.AsSpan(Count));

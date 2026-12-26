@@ -32,66 +32,9 @@ public static class StatisticalSummary
 
         try
         {
-            for (int i = 0; i < values.Length; ++i)
-                array[i] = toFloat.Invoke(values[i]);
             var span = array.AsSpan(0, values.Length);
-            var result = Calculate(span);
-            return result;
-        }
-        finally
-        {
-            pool.Return(array);
-        }
-    }
-
-    public static StatisticalSummary<float> Create<T>(
-        LoopyList<T>? values,
-        Func<T, float> toFloat)
-    {
-        if (values is null || values.IsEmpty)
-            return default;
-
-        if (values.Count == 1)
-            return CreateMono(toFloat.Invoke(values[0]));
-
-        var pool = ArrayPool<float>.Shared;
-        var array = pool.Rent(values.Count);
-
-        try
-        {
-            for (int i = 0; i < values.Count; ++i)
-                array[i] = toFloat.Invoke(values[i]);
-            var span = array.AsSpan(0, values.Count);
-            var result = Calculate(span);
-            return result;
-        }
-        finally
-        {
-            pool.Return(array);
-        }
-    }
-
-    public static StatisticalSummary<float> Create<T>(
-        LoopyList<T> values,
-        Range range,
-        Func<T, float> toFloat)
-    {
-        var (start, count) = range.GetOffsetAndLength(values.Count);
-
-        if (count == 0)
-            return default;
-
-        if (count == 1)
-            return CreateMono(toFloat.Invoke(values[start]));
-
-        var pool = ArrayPool<float>.Shared;
-        var array = pool.Rent(count);
-
-        try
-        {
-            for (int i = 0; i < count; ++i)
-                array[i] = toFloat.Invoke(values[start + 1]);
-            var span = array.AsSpan(0, count);
+            for (int i = 0; i < values.Length; ++i)
+                span[i] = toFloat.Invoke(values[i]);
             var result = Calculate(span);
             return result;
         }
@@ -137,75 +80,12 @@ public static class StatisticalSummary
         }
     }
 
-    public static StatisticalSummary<double> Create<T>(
-        LoopyList<T>? values,
-        Func<T, double> toDouble)
-    {
-        if (values is null || values.IsEmpty)
-            return default;
-
-        if (values.Count == 1)
-            return CreateMono(toDouble.Invoke(values[0]));
-
-        var pool = ArrayPool<double>.Shared;
-        var array = pool.Rent(values.Count);
-
-        try
-        {
-            for (int i = 0; i < values.Count; ++i)
-                array[i] = toDouble.Invoke(values[i]);
-            var span = array.AsSpan(0, values.Count);
-            var result = Calculate(span);
-            return result;
-        }
-        finally
-        {
-            pool.Return(array);
-        }
-    }
-
-    public static StatisticalSummary<double> Create<T>(
-        LoopyList<T> values,
-        Range range,
-        Func<T, double> toDouble)
-    {
-        var (start, count) = range.GetOffsetAndLength(values.Count);
-
-        if (count == 0)
-            return default;
-
-        if (count == 1)
-            return CreateMono(toDouble.Invoke(values[0]));
-
-        var pool = ArrayPool<double>.Shared;
-        var array = pool.Rent(count);
-
-        try
-        {
-            for (int i = 0; i < count; ++i)
-                array[i] = toDouble.Invoke(values[start + i]);
-            var span = array.AsSpan(0, count);
-            var result = Calculate(span);
-            return result;
-        }
-        finally
-        {
-            pool.Return(array);
-        }
-    }
-
     public static StatisticalSummary<TimeSpan> Create(List<TimeSpan>? values)
     {
         return Create(CollectionsMarshal.AsSpan(values));
     }
 
     public static StatisticalSummary<TimeSpan> Create(params ReadOnlySpan<TimeSpan> values)
-    {
-        return Create(values, static ts => ts.TotalMilliseconds)
-            .Select(static sample => TimeSpan.FromMilliseconds(sample));
-    }
-
-    public static StatisticalSummary<TimeSpan> Create(LoopyList<TimeSpan>? values)
     {
         return Create(values, static ts => ts.TotalMilliseconds)
             .Select(static sample => TimeSpan.FromMilliseconds(sample));
@@ -239,56 +119,6 @@ public static class StatisticalSummary
         {
             values.CopyTo(array);
             var span = array.AsSpan(0, values.Length);
-            var result = Calculate(span);
-            return result;
-        }
-        finally
-        {
-            pool.Return(array);
-        }
-    }
-
-    public static StatisticalSummary<float> Create(LoopyList<float>? values)
-    {
-        if (values is null || values.IsEmpty)
-            return default;
-
-        if (values.Count == 1)
-            return CreateMono(values[0]);
-
-        var pool = ArrayPool<float>.Shared;
-        var array = pool.Rent(values.Count);
-
-        try
-        {
-            values.AsSpan().CopyTo(array);
-            var span = array.AsSpan(0, values.Count);
-            var result = Calculate(span);
-            return result;
-        }
-        finally
-        {
-            pool.Return(array);
-        }
-    }
-
-    public static StatisticalSummary<float> Create(LoopyList<float> values, Range range)
-    {
-        var (start, count) = range.GetOffsetAndLength(values.Count);
-
-        if (count == 0)
-            return default;
-
-        if (count == 1)
-            return CreateMono(values[start]);
-
-        var pool = ArrayPool<float>.Shared;
-        var array = pool.Rent(count);
-
-        try
-        {
-            values.AsSpan(range).CopyTo(array);
-            var span = array.AsSpan(0, count);
             var result = Calculate(span);
             return result;
         }
@@ -335,14 +165,7 @@ public static class StatisticalSummary
         }
     }
 
-    public static StatisticalSummary<double> Create(LoopyList<double>? values)
-    {
-        if (LoopyList.IsNullOrEmpty(values))
-            return default;
-        return Create(values.AsSpan());
-    }
-
-    public static StatisticalSummary<double> Create(DualReadOnlySpan<double> values)
+    public static StatisticalSummary<double> Create(ReadOnlySpanDyad<double> values)
     {
         if (values.Length == 0)
             return default;
@@ -451,8 +274,10 @@ public static class StatisticalSummary
     }
 
     private static bool IsOdd(int n) => (n & 1) == 1;
-    private static StatisticalSummary<float> CreateMono(float n) => new(1, n, n, n, n, 0f);
-    private static StatisticalSummary<double> CreateMono(double n) => new(1, n, n, n, n, 0d);
+    private static StatisticalSummary<float> CreateMono(float n) =>
+        new(1, n, n, n, n, 0f);
+    private static StatisticalSummary<double> CreateMono(double n) =>
+        new(1, n, n, n, n, 0d);
 
     public static StringBuilder AppendSummary<T, TState>(
         this StringBuilder builder,

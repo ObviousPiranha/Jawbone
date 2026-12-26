@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Jawbone;
 
-public readonly ref struct DualReadOnlySpan<T>
+public readonly ref struct ReadOnlySpanDyad<T>
 {
     public ReadOnlySpan<T> First { get; }
     public ReadOnlySpan<T> Second { get; }
@@ -23,9 +23,9 @@ public readonly ref struct DualReadOnlySpan<T>
         }
     }
 
-    public DualReadOnlySpan(ReadOnlySpan<T> first) => First = first;
+    public ReadOnlySpanDyad(ReadOnlySpan<T> first) => First = first;
 
-    public DualReadOnlySpan(
+    public ReadOnlySpanDyad(
         ReadOnlySpan<T> first,
         ReadOnlySpan<T> second)
     {
@@ -33,20 +33,20 @@ public readonly ref struct DualReadOnlySpan<T>
         Second = second;
     }
 
-    public DualReadOnlySpan(DualSpan<T> dualSpan)
+    public ReadOnlySpanDyad(SpanDyad<T> dualSpan)
     {
         First = dualSpan.First;
         Second = dualSpan.Second;
     }
 
-    public DualReadOnlySpan<T> Slice(int start)
+    public ReadOnlySpanDyad<T> Slice(int start)
     {
         if (First.Length <= start)
             return new(Second.Slice(start - First.Length));
         return new(First.Slice(start), Second);
     }
 
-    public DualReadOnlySpan<T> Slice(int start, int length)
+    public ReadOnlySpanDyad<T> Slice(int start, int length)
     {
         if (First.Length <= start)
             return new(Second.Slice(start - First.Length, length));
@@ -58,7 +58,7 @@ public readonly ref struct DualReadOnlySpan<T>
             Second.Slice(0, length - First.Length + start));
     }
 
-    public DualReadOnlySpan<T> Slice(Range range)
+    public ReadOnlySpanDyad<T> Slice(Range range)
     {
         var (start, length) = range.GetOffsetAndLength(Length);
         return Slice(start, length);
@@ -87,10 +87,10 @@ public readonly ref struct DualReadOnlySpan<T>
 
     public ref struct Enumerator
     {
-        private readonly DualReadOnlySpan<T> _dualSpan;
+        private readonly ReadOnlySpanDyad<T> _dualSpan;
         private int _index;
 
-        public Enumerator(DualReadOnlySpan<T> dualSpan)
+        public Enumerator(ReadOnlySpanDyad<T> dualSpan)
         {
             _dualSpan = dualSpan;
             _index = -1;
@@ -107,25 +107,25 @@ public readonly ref struct DualReadOnlySpan<T>
         }
     }
 
-    public static implicit operator DualReadOnlySpan<T>(Span<T> span) => new(span);
-    public static implicit operator DualReadOnlySpan<T>(ReadOnlySpan<T> span) => new(span);
-    public static implicit operator DualReadOnlySpan<T>(DualSpan<T> dualSpan) => new(dualSpan);
+    public static implicit operator ReadOnlySpanDyad<T>(Span<T> span) => new(span);
+    public static implicit operator ReadOnlySpanDyad<T>(ReadOnlySpan<T> span) => new(span);
+    public static implicit operator ReadOnlySpanDyad<T>(SpanDyad<T> dualSpan) => new(dualSpan);
     
-    public static explicit operator ReadOnlySpan<T>(DualReadOnlySpan<T> dualSpan)
+    public static explicit operator ReadOnlySpan<T>(ReadOnlySpanDyad<T> dualSpan)
     {
         if (!dualSpan.TryGetSpan(out var result))
-            DualSpan.ThrowNoncontiguous();
+            SpanDyad.ThrowNoncontiguous();
         return result;
     }
 }
 
-public static class DualReadOnlySpan
+public static class ReadOnlySpanDyad
 {
-    public static DualReadOnlySpan<T> Create<T>(ReadOnlySpan<T> first) => new(first);
-    public static DualReadOnlySpan<T> Create<T>(ReadOnlySpan<T> first, ReadOnlySpan<T> second) => new(first, second);
-    public static DualReadOnlySpan<T> AsReadOnly<T>(this DualSpan<T> dualSpan) => dualSpan;
+    public static ReadOnlySpanDyad<T> Create<T>(ReadOnlySpan<T> first) => new(first);
+    public static ReadOnlySpanDyad<T> Create<T>(ReadOnlySpan<T> first, ReadOnlySpan<T> second) => new(first, second);
+    public static ReadOnlySpanDyad<T> AsReadOnly<T>(this SpanDyad<T> dualSpan) => dualSpan;
 
-    public static T[] ToArray<T>(this DualReadOnlySpan<T> dualSpan)
+    public static T[] ToArray<T>(this ReadOnlySpanDyad<T> dualSpan)
     {
         if (dualSpan.IsEmpty)
             return [];
@@ -136,19 +136,19 @@ public static class DualReadOnlySpan
         return result;
     }
     
-    public static bool Overlaps<T>(this DualReadOnlySpan<T> a, ReadOnlySpan<T> b) =>
+    public static bool Overlaps<T>(this ReadOnlySpanDyad<T> a, ReadOnlySpan<T> b) =>
         a.First.Overlaps(b) || a.Second.Overlaps(b);
 
-    public static bool Overlaps<T>(this DualReadOnlySpan<T> a, DualReadOnlySpan<T> b) =>
+    public static bool Overlaps<T>(this ReadOnlySpanDyad<T> a, ReadOnlySpanDyad<T> b) =>
         Overlaps(a, b.First) || Overlaps(a, b.Second);
 
-    public static void CopyTo<T>(this DualReadOnlySpan<T> source, Span<T> destination)
+    public static void CopyTo<T>(this ReadOnlySpanDyad<T> source, Span<T> destination)
     {
         source.Second.CopyTo(destination[source.First.Length..]);
         source.First.CopyTo(destination);
     }
     
-    public static void CopyTo<T>(this DualReadOnlySpan<T> source, DualSpan<T> destination)
+    public static void CopyTo<T>(this ReadOnlySpanDyad<T> source, SpanDyad<T> destination)
     {
         if (destination.First.Length < source.Length)
         {
@@ -162,7 +162,7 @@ public static class DualReadOnlySpan
     }
     
     public static bool SequenceEqual<T>(
-        this DualReadOnlySpan<T> a,
+        this ReadOnlySpanDyad<T> a,
         ReadOnlySpan<T> b,
         IEqualityComparer<T>? comparer = null)
     {
@@ -173,8 +173,8 @@ public static class DualReadOnlySpan
     }
     
     public static bool SequenceEqual<T>(
-        this DualReadOnlySpan<T> a,
-        DualReadOnlySpan<T> b,
+        this ReadOnlySpanDyad<T> a,
+        ReadOnlySpanDyad<T> b,
         IEqualityComparer<T>? comparer = null)
     {
         if (a.Length != b.Length)
@@ -199,8 +199,8 @@ public static class DualReadOnlySpan
     }
 
     private static bool ThreeSegmentsEqual<T>(
-        DualReadOnlySpan<T> a,
-        DualReadOnlySpan<T> b,
+        ReadOnlySpanDyad<T> a,
+        ReadOnlySpanDyad<T> b,
         IEqualityComparer<T>? comparer)
     {
         var left = a.First.Length;

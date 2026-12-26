@@ -32,7 +32,7 @@ class Program
 
             var array = Enumerable.Range(0, 16).ToArray();
             var n = 4;
-            var dualSpan = new DualSpan<int>(array.AsSpan(0, n), array.AsSpan(n));
+            var dualSpan = new SpanDyad<int>(array.AsSpan(0, n), array.AsSpan(n));
             Dump(dualSpan);
             dualSpan.Reverse();
             Dump(dualSpan);
@@ -49,7 +49,7 @@ class Program
         }
     }
 
-    static void Dump(DualSpan<int> dualSpan)
+    static void Dump(SpanDyad<int> dualSpan)
     {
         var builder = new StringBuilder();
         builder.Append(dualSpan[0]);

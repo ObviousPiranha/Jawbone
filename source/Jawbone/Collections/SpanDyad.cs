@@ -4,7 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Jawbone;
 
-public readonly ref struct DualSpan<T>
+public readonly ref struct SpanDyad<T>
 {
     public Span<T> First { get; }
     public Span<T> Second { get; }
@@ -26,9 +26,9 @@ public readonly ref struct DualSpan<T>
 
     public ref T this[Index index] => ref this[index.GetOffset(Length)];
 
-    public DualSpan(Span<T> first) => First = first;
+    public SpanDyad(Span<T> first) => First = first;
 
-    public DualSpan(
+    public SpanDyad(
         Span<T> first,
         Span<T> second)
     {
@@ -48,14 +48,14 @@ public readonly ref struct DualSpan<T>
         Second.Fill(value);
     }
 
-    public DualSpan<T> Slice(int start)
+    public SpanDyad<T> Slice(int start)
     {
         if (First.Length <= start)
             return new(Second.Slice(start - First.Length));
         return new(First.Slice(start), Second);
     }
 
-    public DualSpan<T> Slice(int start, int length)
+    public SpanDyad<T> Slice(int start, int length)
     {
         if (First.Length <= start)
             return new(Second.Slice(start - First.Length, length));
@@ -67,7 +67,7 @@ public readonly ref struct DualSpan<T>
             Second.Slice(0, length - First.Length + start));
     }
 
-    public DualSpan<T> Slice(Range range)
+    public SpanDyad<T> Slice(Range range)
     {
         var (start, length) = range.GetOffsetAndLength(Length);
         return Slice(start, length);
@@ -96,10 +96,10 @@ public readonly ref struct DualSpan<T>
 
     public ref struct Enumerator
     {
-        private readonly DualSpan<T> _dualSpan;
+        private readonly SpanDyad<T> _dualSpan;
         private int _index;
 
-        public Enumerator(DualSpan<T> dualSpan)
+        public Enumerator(SpanDyad<T> dualSpan)
         {
             _dualSpan = dualSpan;
             _index = -1;
@@ -116,36 +116,36 @@ public readonly ref struct DualSpan<T>
         }
     }
 
-    public static implicit operator DualSpan<T>(Span<T> span) => new(span);
+    public static implicit operator SpanDyad<T>(Span<T> span) => new(span);
 
-    public static explicit operator Span<T>(DualSpan<T> dualSpan)
+    public static explicit operator Span<T>(SpanDyad<T> dualSpan)
     {
         if (!dualSpan.TryGetSpan(out var result))
-            DualSpan.ThrowNoncontiguous();
+            SpanDyad.ThrowNoncontiguous();
         return result;
     }
 
-    public static explicit operator ReadOnlySpan<T>(DualSpan<T> dualSpan) => (Span<T>)dualSpan;
+    public static explicit operator ReadOnlySpan<T>(SpanDyad<T> dualSpan) => (Span<T>)dualSpan;
 }
 
-public static class DualSpan
+public static class SpanDyad
 {
-    public static DualSpan<T> Create<T>(Span<T> first) => new(first);
-    public static DualSpan<T> Create<T>(Span<T> first, Span<T> second) => new(first, second);
-    public static T[] ToArray<T>(this DualSpan<T> dualSpan) => DualReadOnlySpan.ToArray<T>(dualSpan);
+    public static SpanDyad<T> Create<T>(Span<T> first) => new(first);
+    public static SpanDyad<T> Create<T>(Span<T> first, Span<T> second) => new(first, second);
+    public static T[] ToArray<T>(this SpanDyad<T> dualSpan) => ReadOnlySpanDyad.ToArray<T>(dualSpan);
 
-    public static bool Overlaps<T>(this DualSpan<T> a, ReadOnlySpan<T> b) => DualReadOnlySpan.Overlaps(a, b);
-    public static bool Overlaps<T>(this DualSpan<T> a, DualReadOnlySpan<T> b) => DualReadOnlySpan.Overlaps(a, b);
+    public static bool Overlaps<T>(this SpanDyad<T> a, ReadOnlySpan<T> b) => ReadOnlySpanDyad.Overlaps(a, b);
+    public static bool Overlaps<T>(this SpanDyad<T> a, ReadOnlySpanDyad<T> b) => ReadOnlySpanDyad.Overlaps(a, b);
     
-    public static void CopyTo<T>(this DualSpan<T> source, Span<T> destination) =>
-        DualReadOnlySpan.CopyTo(source, destination);
+    public static void CopyTo<T>(this SpanDyad<T> source, Span<T> destination) =>
+        ReadOnlySpanDyad.CopyTo(source, destination);
     
-    public static void CopyTo<T>(this DualSpan<T> source, DualSpan<T> destination) =>
-        DualReadOnlySpan.CopyTo(source, destination);
+    public static void CopyTo<T>(this SpanDyad<T> source, SpanDyad<T> destination) =>
+        ReadOnlySpanDyad.CopyTo(source, destination);
     
     public static void CopyTo<T>(
         this ReadOnlySpan<T> source,
-        DualSpan<T> destination)
+        SpanDyad<T> destination)
     {
         if (destination.First.Length < source.Length)
         {
@@ -160,13 +160,13 @@ public static class DualSpan
 
     public static void CopyTo<T>(
         this Span<T> source,
-        DualSpan<T> destination)
+        SpanDyad<T> destination)
     {
         CopyTo((ReadOnlySpan<T>)source, destination);
     }
     
     public static void Fill<T>(
-        this DualSpan<T> dualSpan,
+        this SpanDyad<T> dualSpan,
         Func<int, T> factory)
     {
         for (int i = 0; i < dualSpan.First.Length; ++i)
@@ -176,7 +176,7 @@ public static class DualSpan
     }
 
     public static void Fill<T, TState>(
-        this DualSpan<T> dualSpan,
+        this SpanDyad<T> dualSpan,
         TState state,
         Func<int, TState, T> factory)
     {
@@ -187,22 +187,22 @@ public static class DualSpan
     }
     
     public static bool SequenceEqual<T>(
-        this DualSpan<T> dualSpan,
+        this SpanDyad<T> dualSpan,
         ReadOnlySpan<T> span,
         IEqualityComparer<T>? comparer = null)
     {
-        return DualReadOnlySpan.SequenceEqual(dualSpan, span, comparer);
+        return ReadOnlySpanDyad.SequenceEqual(dualSpan, span, comparer);
     }
     
     public static bool SequenceEqual<T>(
-        this DualSpan<T> a,
-        DualReadOnlySpan<T> b,
+        this SpanDyad<T> a,
+        ReadOnlySpanDyad<T> b,
         IEqualityComparer<T>? comparer = null)
     {
-        return DualReadOnlySpan.SequenceEqual(a, b, comparer);
+        return ReadOnlySpanDyad.SequenceEqual(a, b, comparer);
     }
     
-    public static void Reverse<T>(this DualSpan<T> dualSpan)
+    public static void Reverse<T>(this SpanDyad<T> dualSpan)
     {
         int edges;
         if (dualSpan.Second.Length < dualSpan.First.Length)

@@ -93,30 +93,6 @@ public class LoopyListTest
     }
 
     [Fact]
-    public void PopFrontWhile_RemovesValues()
-    {
-        var list = new LoopyList<int>();
-        list.PushAllFront(0, 0, 0, 0);
-        list.PushBack(1, 1, 1, 1);
-        Assert.Equal(8, list.Count);
-        list.PopFrontWhile(static n => n == 0);
-        Assert.Equal(4, list.Count);
-        Assert.True(list.AsEnumerable().All(static n => n == 1));
-    }
-
-    [Fact]
-    public void PopBackWhile_RemovesValues()
-    {
-        var list = new LoopyList<int>();
-        list.PushAllFront(0, 0, 0, 0);
-        list.PushBack(1, 1, 1, 1);
-        Assert.Equal(8, list.Count);
-        list.PopBackWhile(static n => n == 1);
-        Assert.Equal(4, list.Count);
-        Assert.True(list.AsEnumerable().All(static n => n == 0));
-    }
-
-    [Fact]
     public void SequenceEqual_ContiguousList()
     {
         var list = new LoopyList<int>();
