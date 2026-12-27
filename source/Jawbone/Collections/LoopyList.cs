@@ -351,6 +351,38 @@ public sealed class LoopyList<T>
             Count -= count;
         }
     }
+    
+    public int RemoveFrontWhile(Predicate<T> predicate)
+    {
+        var items = GetSpan();
+        var count = items.CountFromStart(predicate);
+        RemoveFront(count);
+        return count;
+    }
+    
+    public int RemoveFrontWhile<TState>(TState state, Func<T, TState, bool> predicate)
+    {
+        var items = GetSpan();
+        var count = items.CountFromStart(state, predicate);
+        RemoveFront(count);
+        return count;
+    }
+    
+    public int RemoveBackWhile(Predicate<T> predicate)
+    {
+        var items = GetSpan();
+        var count = items.CountFromEnd(predicate);
+        RemoveFront(count);
+        return count;
+    }
+    
+    public int RemoveBackWhile<TState>(TState state, Func<T, TState, bool> predicate)
+    {
+        var items = GetSpan();
+        var count = items.CountFromEnd(state, predicate);
+        RemoveFront(count);
+        return count;
+    }
 
     public void Expand() => GrowTo(0);
 

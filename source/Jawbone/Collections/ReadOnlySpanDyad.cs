@@ -33,10 +33,10 @@ public readonly ref struct ReadOnlySpanDyad<T>
         Second = second;
     }
 
-    public ReadOnlySpanDyad(SpanDyad<T> dualSpan)
+    public ReadOnlySpanDyad(SpanDyad<T> spanDyad)
     {
-        First = dualSpan.First;
-        Second = dualSpan.Second;
+        First = spanDyad.First;
+        Second = spanDyad.Second;
     }
 
     public ReadOnlySpanDyad<T> Slice(int start)
@@ -87,20 +87,20 @@ public readonly ref struct ReadOnlySpanDyad<T>
 
     public ref struct Enumerator
     {
-        private readonly ReadOnlySpanDyad<T> _dualSpan;
+        private readonly ReadOnlySpanDyad<T> _spanDyad;
         private int _index;
 
-        public Enumerator(ReadOnlySpanDyad<T> dualSpan)
+        public Enumerator(ReadOnlySpanDyad<T> spanDyad)
         {
-            _dualSpan = dualSpan;
+            _spanDyad = spanDyad;
             _index = -1;
         }
 
-        public readonly ref readonly T Current => ref _dualSpan[_index];
+        public readonly ref readonly T Current => ref _spanDyad[_index];
         public bool MoveNext()
         {
             var next = _index + 1;
-            if (_dualSpan.Length <= next)
+            if (_spanDyad.Length <= next)
                 return false;
             _index = next;
             return true;
@@ -109,11 +109,11 @@ public readonly ref struct ReadOnlySpanDyad<T>
 
     public static implicit operator ReadOnlySpanDyad<T>(Span<T> span) => new(span);
     public static implicit operator ReadOnlySpanDyad<T>(ReadOnlySpan<T> span) => new(span);
-    public static implicit operator ReadOnlySpanDyad<T>(SpanDyad<T> dualSpan) => new(dualSpan);
+    public static implicit operator ReadOnlySpanDyad<T>(SpanDyad<T> spanDyad) => new(spanDyad);
     
-    public static explicit operator ReadOnlySpan<T>(ReadOnlySpanDyad<T> dualSpan)
+    public static explicit operator ReadOnlySpan<T>(ReadOnlySpanDyad<T> spanDyad)
     {
-        if (!dualSpan.TryGetSpan(out var result))
+        if (!spanDyad.TryGetSpan(out var result))
             SpanDyad.ThrowNoncontiguous();
         return result;
     }
@@ -123,16 +123,16 @@ public static class ReadOnlySpanDyad
 {
     public static ReadOnlySpanDyad<T> Create<T>(ReadOnlySpan<T> first) => new(first);
     public static ReadOnlySpanDyad<T> Create<T>(ReadOnlySpan<T> first, ReadOnlySpan<T> second) => new(first, second);
-    public static ReadOnlySpanDyad<T> AsReadOnly<T>(this SpanDyad<T> dualSpan) => dualSpan;
+    public static ReadOnlySpanDyad<T> AsReadOnly<T>(this SpanDyad<T> spanDyad) => spanDyad;
 
-    public static T[] ToArray<T>(this ReadOnlySpanDyad<T> dualSpan)
+    public static T[] ToArray<T>(this ReadOnlySpanDyad<T> spanDyad)
     {
-        if (dualSpan.IsEmpty)
+        if (spanDyad.IsEmpty)
             return [];
-        var result = new T[dualSpan.Length];
-        dualSpan.First.CopyTo(result);
-        dualSpan.Second.CopyTo(
-            result.AsSpan(dualSpan.First.Length));
+        var result = new T[spanDyad.Length];
+        spanDyad.First.CopyTo(result);
+        spanDyad.Second.CopyTo(
+            result.AsSpan(spanDyad.First.Length));
         return result;
     }
     
@@ -159,6 +159,131 @@ public static class ReadOnlySpanDyad
         {
             source.CopyTo(destination.First);
         }
+    }
+
+    public static int Count<T>(
+        this ReadOnlySpanDyad<T> items,
+        Predicate<T> predicate)
+    {
+        var result = 0;
+        foreach (var item in items.First)
+        {
+            if (predicate.Invoke(item))
+                ++result;
+        }
+
+        foreach (var item in items.Second)
+        {
+            if (predicate.Invoke(item))
+                ++result;
+        }
+
+        return result;
+    }
+    
+    public static int Count<T, TState>(
+        this ReadOnlySpanDyad<T> items,
+        TState state,
+        Func<T, TState, bool> predicate)
+    {
+        var result = 0;
+        foreach (var item in items.First)
+        {
+            if (predicate.Invoke(item, state))
+                ++result;
+        }
+
+        foreach (var item in items.Second)
+        {
+            if (predicate.Invoke(item, state))
+                ++result;
+        }
+
+        return result;
+    }
+    
+    public static int CountFromStart<T>(
+        this ReadOnlySpanDyad<T> items,
+        Predicate<T> predicate)
+    {
+        for (int i = 0; i < items.First.Length; ++i)
+        {
+            if (!predicate.Invoke(items.First[i]))
+                return i;
+        }
+
+        for (int i = 0; i < items.Second.Length; ++i)
+        {
+            if (!predicate.Invoke(items.Second[i]))
+                return items.First.Length + i;
+        }
+
+        return items.Length;
+    }
+
+    public static int CountFromStart<T, TState>(
+        this ReadOnlySpanDyad<T> items,
+        TState state,
+        Func<T, TState, bool> predicate)
+    {
+        for (int i = 0; i < items.First.Length; ++i)
+        {
+            if (!predicate.Invoke(items.First[i], state))
+                return i;
+        }
+
+        for (int i = 0; i < items.Second.Length; ++i)
+        {
+            if (!predicate.Invoke(items.Second[i], state))
+                return items.First.Length + i;
+        }
+
+        return items.Length;
+    }
+    
+    public static int CountFromEnd<T>(
+        this ReadOnlySpanDyad<T> items,
+        Predicate<T> predicate)
+    {
+        var result = 0;
+        for (int i = items.Second.Length; 0 < i;)
+        {
+            if (!predicate.Invoke(items.Second[--i]))
+                return result;
+            ++result;
+        }
+
+        for (int i = items.First.Length; 0 < i;)
+        {
+            if (!predicate.Invoke(items.First[--i]))
+                return result;
+            ++result;
+        }
+
+        return result;
+    }
+    
+    public static int CountFromEnd<T, TState>(
+        this ReadOnlySpanDyad<T> items,
+        TState state,
+        Func<T, TState, bool> predicate)
+    {
+        var result = 0;
+        for (int i = items.Second.Length; 0 < i;)
+        {
+            if (!predicate.Invoke(items.Second[--i], state))
+                return result;
+            ++result;
+        }
+
+        for (int i = items.First.Length; 0 < i;)
+        {
+            if (!predicate.Invoke(items.First[--i], state))
+                return result;
+            ++result;
+        }
+
+        return result;
     }
     
     public static bool SequenceEqual<T>(

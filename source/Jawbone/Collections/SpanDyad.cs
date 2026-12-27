@@ -96,20 +96,20 @@ public readonly ref struct SpanDyad<T>
 
     public ref struct Enumerator
     {
-        private readonly SpanDyad<T> _dualSpan;
+        private readonly SpanDyad<T> _spanDyad;
         private int _index;
 
-        public Enumerator(SpanDyad<T> dualSpan)
+        public Enumerator(SpanDyad<T> spanDyad)
         {
-            _dualSpan = dualSpan;
+            _spanDyad = spanDyad;
             _index = -1;
         }
 
-        public readonly ref T Current => ref _dualSpan[_index];
+        public readonly ref T Current => ref _spanDyad[_index];
         public bool MoveNext()
         {
             var next = _index + 1;
-            if (_dualSpan.Length <= next)
+            if (_spanDyad.Length <= next)
                 return false;
             _index = next;
             return true;
@@ -118,21 +118,21 @@ public readonly ref struct SpanDyad<T>
 
     public static implicit operator SpanDyad<T>(Span<T> span) => new(span);
 
-    public static explicit operator Span<T>(SpanDyad<T> dualSpan)
+    public static explicit operator Span<T>(SpanDyad<T> spanDyad)
     {
-        if (!dualSpan.TryGetSpan(out var result))
+        if (!spanDyad.TryGetSpan(out var result))
             SpanDyad.ThrowNoncontiguous();
         return result;
     }
 
-    public static explicit operator ReadOnlySpan<T>(SpanDyad<T> dualSpan) => (Span<T>)dualSpan;
+    public static explicit operator ReadOnlySpan<T>(SpanDyad<T> spanDyad) => (Span<T>)spanDyad;
 }
 
 public static class SpanDyad
 {
     public static SpanDyad<T> Create<T>(Span<T> first) => new(first);
     public static SpanDyad<T> Create<T>(Span<T> first, Span<T> second) => new(first, second);
-    public static T[] ToArray<T>(this SpanDyad<T> dualSpan) => ReadOnlySpanDyad.ToArray<T>(dualSpan);
+    public static T[] ToArray<T>(this SpanDyad<T> spanDyad) => ReadOnlySpanDyad.ToArray<T>(spanDyad);
 
     public static bool Overlaps<T>(this SpanDyad<T> a, ReadOnlySpan<T> b) => ReadOnlySpanDyad.Overlaps(a, b);
     public static bool Overlaps<T>(this SpanDyad<T> a, ReadOnlySpanDyad<T> b) => ReadOnlySpanDyad.Overlaps(a, b);
@@ -166,32 +166,77 @@ public static class SpanDyad
     }
     
     public static void Fill<T>(
-        this SpanDyad<T> dualSpan,
+        this SpanDyad<T> spanDyad,
         Func<int, T> factory)
     {
-        for (int i = 0; i < dualSpan.First.Length; ++i)
-            dualSpan.First[i] = factory.Invoke(i);
-        for (int i = 0; i < dualSpan.Second.Length; ++i)
-            dualSpan.Second[i] = factory.Invoke(dualSpan.First.Length + i);
+        for (int i = 0; i < spanDyad.First.Length; ++i)
+            spanDyad.First[i] = factory.Invoke(i);
+        for (int i = 0; i < spanDyad.Second.Length; ++i)
+            spanDyad.Second[i] = factory.Invoke(spanDyad.First.Length + i);
     }
 
     public static void Fill<T, TState>(
-        this SpanDyad<T> dualSpan,
+        this SpanDyad<T> spanDyad,
         TState state,
         Func<int, TState, T> factory)
     {
-        for (int i = 0; i < dualSpan.First.Length; ++i)
-            dualSpan.First[i] = factory.Invoke(i, state);
-        for (int i = 0; i < dualSpan.Second.Length; ++i)
-            dualSpan.Second[i] = factory.Invoke(dualSpan.First.Length + i, state);
+        for (int i = 0; i < spanDyad.First.Length; ++i)
+            spanDyad.First[i] = factory.Invoke(i, state);
+        for (int i = 0; i < spanDyad.Second.Length; ++i)
+            spanDyad.Second[i] = factory.Invoke(spanDyad.First.Length + i, state);
+    }
+    
+    public static int Count<T>(
+        this SpanDyad<T> items,
+        Predicate<T> predicate)
+    {
+        return ReadOnlySpanDyad.Count(items, predicate);
+    }
+    
+    public static int Count<T, TState>(
+        this SpanDyad<T> items,
+        TState state,
+        Func<T, TState, bool> predicate)
+    {
+        return ReadOnlySpanDyad.Count(items, state, predicate);
+    }
+    
+    public static int CountFromStart<T>(
+        this SpanDyad<T> items,
+        Predicate<T> predicate)
+    {
+        return ReadOnlySpanDyad.CountFromStart(items, predicate);
+    }
+
+    public static int CountFromStart<T, TState>(
+        this SpanDyad<T> items,
+        TState state,
+        Func<T, TState, bool> predicate)
+    {
+        return ReadOnlySpanDyad.CountFromStart(items, state, predicate);
+    }
+    
+    public static int CountFromEnd<T>(
+        this SpanDyad<T> items,
+        Predicate<T> predicate)
+    {
+        return ReadOnlySpanDyad.CountFromStart(items, predicate);
+    }
+    
+    public static int CountFromEnd<T, TState>(
+        this SpanDyad<T> items,
+        TState state,
+        Func<T, TState, bool> predicate)
+    {
+        return ReadOnlySpanDyad.CountFromStart(items, state, predicate);
     }
     
     public static bool SequenceEqual<T>(
-        this SpanDyad<T> dualSpan,
+        this SpanDyad<T> spanDyad,
         ReadOnlySpan<T> span,
         IEqualityComparer<T>? comparer = null)
     {
-        return ReadOnlySpanDyad.SequenceEqual(dualSpan, span, comparer);
+        return ReadOnlySpanDyad.SequenceEqual(spanDyad, span, comparer);
     }
     
     public static bool SequenceEqual<T>(
@@ -202,26 +247,26 @@ public static class SpanDyad
         return ReadOnlySpanDyad.SequenceEqual(a, b, comparer);
     }
     
-    public static void Reverse<T>(this SpanDyad<T> dualSpan)
+    public static void Reverse<T>(this SpanDyad<T> spanDyad)
     {
         int edges;
-        if (dualSpan.Second.Length < dualSpan.First.Length)
+        if (spanDyad.Second.Length < spanDyad.First.Length)
         {
-            edges = dualSpan.Second.Length;
-            dualSpan.First[edges..].Reverse();
+            edges = spanDyad.Second.Length;
+            spanDyad.First[edges..].Reverse();
         }
         else
         {
-            edges = dualSpan.First.Length;
-            dualSpan.Second[..^edges].Reverse();
+            edges = spanDyad.First.Length;
+            spanDyad.Second[..^edges].Reverse();
         }
         
         for (int i = 0; i < edges; ++i)
         {
-            var ii = dualSpan.Second.Length - 1 - i;
-            var swapValue = dualSpan.First[i];
-            dualSpan.First[i] = dualSpan.Second[ii];
-            dualSpan.Second[ii] = swapValue;
+            var ii = spanDyad.Second.Length - 1 - i;
+            var swapValue = spanDyad.First[i];
+            spanDyad.First[i] = spanDyad.Second[ii];
+            spanDyad.Second[ii] = swapValue;
         }
     }
 
