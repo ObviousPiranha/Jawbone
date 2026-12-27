@@ -26,8 +26,7 @@ public sealed class LoopyList<T>
     {
         get
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(index);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+            SpanDyad.ThrowIfBadIndexArgument(index, Count);
             var privateIndex = GetIndex(index);
             var result = _data[privateIndex];
             return result;
@@ -35,8 +34,7 @@ public sealed class LoopyList<T>
 
         set
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(index);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+            SpanDyad.ThrowIfBadIndexArgument(index, Count);
             var privateIndex = GetIndex(index);
             _data[privateIndex] = value;
         }
@@ -77,31 +75,13 @@ public sealed class LoopyList<T>
         else
         {
             var result = new SpanDyad<T>(
-                _data.AsSpan(_begin..end));
+                _data.AsSpan(_begin, Count));
             return result;
         }
     }
 
-    private SpanDyad<T> GetSpan(int start, int count)
-    {
-        if (count == 0)
-            return default;
-        var begin = GetIndex(start);
-        var end = begin + count;
-        if (Capacity < end)
-        {
-            var result = new SpanDyad<T>(
-                _data.AsSpan(begin),
-                _data.AsSpan(0, end & Mask));
-            return result;
-        }
-        else
-        {
-            var result = new SpanDyad<T>(
-                _data.AsSpan(begin, count));
-            return result;
-        }
-    }
+    private SpanDyad<T> GetSpan(int start, int count) => GetSpan().Slice(start, count);
+    private SpanDyad<T> GetSpan(Range range) => GetSpan()[range];
     
     private SpanDyad<T> GetFreeSpan()
     {
@@ -319,8 +299,7 @@ public sealed class LoopyList<T>
     {
         if (count == 0)
             return;
-        ArgumentOutOfRangeException.ThrowIfNegative(count);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, Count);
+        SpanDyad.ThrowIfBadIndexArgument(count, Count);
         if (count == Count)
         {
             Clear();
@@ -338,8 +317,7 @@ public sealed class LoopyList<T>
     {
         if (count == 0)
             return;
-        ArgumentOutOfRangeException.ThrowIfNegative(count);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, Count);
+        SpanDyad.ThrowIfBadIndexArgument(count, Count);
         if (count == Count)
         {
             Clear();
@@ -347,7 +325,7 @@ public sealed class LoopyList<T>
         else
         {
             if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
-                GetSpan(Count - count, count).Clear();
+                GetSpan(^count..).Clear();
             Count -= count;
         }
     }
@@ -360,7 +338,9 @@ public sealed class LoopyList<T>
         return count;
     }
     
-    public int RemoveFrontWhile<TState>(TState state, Func<T, TState, bool> predicate)
+    public int RemoveFrontWhile<TState>(
+        TState state,
+        Func<T, TState, bool> predicate)
     {
         var items = GetSpan();
         var count = items.CountFromStart(state, predicate);
@@ -376,7 +356,9 @@ public sealed class LoopyList<T>
         return count;
     }
     
-    public int RemoveBackWhile<TState>(TState state, Func<T, TState, bool> predicate)
+    public int RemoveBackWhile<TState>(
+        TState state,
+        Func<T, TState, bool> predicate)
     {
         var items = GetSpan();
         var count = items.CountFromEnd(state, predicate);

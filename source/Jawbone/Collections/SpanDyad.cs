@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 
 namespace Jawbone;
 
@@ -220,7 +221,7 @@ public static class SpanDyad
         this SpanDyad<T> items,
         Predicate<T> predicate)
     {
-        return ReadOnlySpanDyad.CountFromStart(items, predicate);
+        return ReadOnlySpanDyad.CountFromEnd(items, predicate);
     }
     
     public static int CountFromEnd<T, TState>(
@@ -228,7 +229,7 @@ public static class SpanDyad
         TState state,
         Func<T, TState, bool> predicate)
     {
-        return ReadOnlySpanDyad.CountFromStart(items, state, predicate);
+        return ReadOnlySpanDyad.CountFromEnd(items, state, predicate);
     }
     
     public static bool SequenceEqual<T>(
@@ -267,6 +268,21 @@ public static class SpanDyad
             var swapValue = spanDyad.First[i];
             spanDyad.First[i] = spanDyad.Second[ii];
             spanDyad.Second[ii] = swapValue;
+        }
+    }
+
+    internal static void ThrowIfBadIndexArgument(
+        int index,
+        int count,
+        [CallerArgumentExpression(nameof(index))] string? paramName = null)
+    {
+        unchecked
+        {
+            if ((uint)count <= (uint)index)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(index, paramName);
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count, paramName);
+            }
         }
     }
 

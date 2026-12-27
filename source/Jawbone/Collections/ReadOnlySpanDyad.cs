@@ -130,9 +130,7 @@ public static class ReadOnlySpanDyad
         if (spanDyad.IsEmpty)
             return [];
         var result = new T[spanDyad.Length];
-        spanDyad.First.CopyTo(result);
-        spanDyad.Second.CopyTo(
-            result.AsSpan(spanDyad.First.Length));
+        spanDyad.CopyTo(result);
         return result;
     }
     
