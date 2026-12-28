@@ -10,7 +10,7 @@ public readonly ref struct ReadOnlySpanDyad<T>
     public int Length => First.Length + Second.Length;
     public bool IsEmpty => First.IsEmpty && Second.IsEmpty;
     public bool IsContiguous => Second.IsEmpty || First.IsEmpty;
-    public bool Overlaps => First.Overlaps(Second);
+    public bool IsOverlapping => First.Overlaps(Second);
 
     public ref readonly T this[int index]
     {
@@ -22,6 +22,11 @@ public readonly ref struct ReadOnlySpanDyad<T>
                 return ref Second[index - First.Length];
         }
     }
+    
+    public ref readonly T this[Index index] =>
+        ref this[index.GetOffset(Length)];
+    
+    public ReadOnlySpanDyad<T> this[Range range] => Slice(range);
 
     public ReadOnlySpanDyad(ReadOnlySpan<T> first) => First = first;
 
@@ -55,7 +60,7 @@ public readonly ref struct ReadOnlySpanDyad<T>
             return new(First.Slice(start, length));
         return new(
             First.Slice(start),
-            Second.Slice(0, length - First.Length + start));
+            Second.Slice(0, end - First.Length));
     }
 
     public ReadOnlySpanDyad<T> Slice(Range range)

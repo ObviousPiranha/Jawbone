@@ -80,6 +80,7 @@ public sealed class LoopyList<T>
         }
     }
 
+    private SpanDyad<T> GetSpan(int start) => GetSpan().Slice(start);
     private SpanDyad<T> GetSpan(int start, int count) => GetSpan().Slice(start, count);
     private SpanDyad<T> GetSpan(Range range) => GetSpan()[range];
     
@@ -364,6 +365,20 @@ public sealed class LoopyList<T>
         var count = items.CountFromEnd(state, predicate);
         RemoveFront(count);
         return count;
+    }
+
+    public void RemoveAt(int start, int count)
+    {
+        if (count == 0)
+            return;
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        var end = start + count;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(
+            end, Count, "start + count");
+        var items = GetSpan(start);
+        items.RotateLeft(count);
+        RemoveBack(count);
     }
 
     public void Expand() => GrowTo(0);

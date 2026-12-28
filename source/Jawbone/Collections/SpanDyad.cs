@@ -12,7 +12,7 @@ public readonly ref struct SpanDyad<T>
     public int Length => First.Length + Second.Length;
     public bool IsEmpty => First.IsEmpty && Second.IsEmpty;
     public bool IsContiguous => Second.IsEmpty || First.IsEmpty;
-    public bool Overlaps => First.Overlaps(Second);
+    public bool IsOverlapping => First.Overlaps(Second);
 
     public ref T this[int index]
     {
@@ -25,7 +25,10 @@ public readonly ref struct SpanDyad<T>
         }
     }
 
-    public ref T this[Index index] => ref this[index.GetOffset(Length)];
+    public ref T this[Index index] =>
+        ref this[index.GetOffset(Length)];
+    
+    public SpanDyad<T> this[Range range] => Slice(range);
 
     public SpanDyad(Span<T> first) => First = first;
 
@@ -65,7 +68,7 @@ public readonly ref struct SpanDyad<T>
             return new(First.Slice(start, length));
         return new(
             First.Slice(start),
-            Second.Slice(0, length - First.Length + start));
+            Second.Slice(0, end - First.Length));
     }
 
     public SpanDyad<T> Slice(Range range)
@@ -250,6 +253,14 @@ public static class SpanDyad
     
     public static void Reverse<T>(this SpanDyad<T> spanDyad)
     {
+        if (spanDyad.Length < 2)
+            return;
+        ThrowIfOverlapping(spanDyad);
+        ReverseWithoutChecks(spanDyad);
+    }
+
+    private static void ReverseWithoutChecks<T>(SpanDyad<T> spanDyad)
+    {
         int edges;
         if (spanDyad.Second.Length < spanDyad.First.Length)
         {
@@ -269,6 +280,35 @@ public static class SpanDyad
             spanDyad.First[i] = spanDyad.Second[ii];
             spanDyad.Second[ii] = swapValue;
         }
+    }
+
+    public static void RotateLeft<T>(this SpanDyad<T> spanDyad, int count) =>
+        RotateRight(spanDyad, checked(-count));
+
+    public static void RotateRight<T>(this SpanDyad<T> spanDyad, int count)
+    {
+        if (spanDyad.Length < 2)
+            return;
+        ThrowIfOverlapping(spanDyad);
+
+        var n = count % spanDyad.Length;
+        if (n == 0)
+            return;
+        if (n < 0)
+            n += spanDyad.Length;
+
+        ReverseWithoutChecks(spanDyad);
+        ReverseWithoutChecks(spanDyad[..n]);
+        ReverseWithoutChecks(spanDyad[n..]);
+    }
+
+    internal static void ThrowIfOverlapping<T>(SpanDyad<T> spanDyad)
+    {
+        if (spanDyad.IsOverlapping)
+            Throw();
+        [DoesNotReturn] static void Throw() =>
+            throw new InvalidOperationException(
+                "Overlapping spans disallowed for this operation.");
     }
 
     internal static void ThrowIfBadIndexArgument(

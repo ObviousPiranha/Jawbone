@@ -12,7 +12,7 @@ public class SpanDyadTests
         Assert.True(spanDyad.First.IsEmpty);
         Assert.True(spanDyad.Second.IsEmpty);
         Assert.Equal(0, spanDyad.Length);
-        Assert.False(spanDyad.Overlaps);
+        Assert.False(spanDyad.IsOverlapping);
         Assert.True(spanDyad.IsContiguous);
     }
 
@@ -50,12 +50,12 @@ public class SpanDyadTests
     {
         int[] values = [1, 2, 3, 4];
         var overlapping = new SpanDyad<int>(values, values);
-        Assert.True(overlapping.Overlaps);
+        Assert.True(overlapping.IsOverlapping);
 
         var disjoint = new SpanDyad<int>(
             values.AsSpan(0, 2),
             values.AsSpan(2, 2));
-        Assert.False(disjoint.Overlaps);
+        Assert.False(disjoint.IsOverlapping);
     }
 
     [Theory]
