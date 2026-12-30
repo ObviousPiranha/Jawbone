@@ -287,6 +287,12 @@ public static class SpanDyad
 
     public static void RotateRight<T>(this SpanDyad<T> spanDyad, int count)
     {
+        if (spanDyad.TryGetSpan(out var span))
+        {
+            Rotate.Right(span, count);
+            return;
+        }
+        
         if (spanDyad.Length < 2)
             return;
         ThrowIfOverlapping(spanDyad);

@@ -29,6 +29,11 @@ class Program
             Console.WriteLine(list);
             list.PushBack(202);
             Console.WriteLine(list);
+            list.RemoveFrontWhile(static n => n < 100);
+            Console.WriteLine(list);
+            list.RemoveBackWhile(static n => 200 <= n);
+            Console.WriteLine(list);
+            Console.WriteLine("------------");
 
             var array = Enumerable.Range(0, 16).ToArray();
             var n = 4;

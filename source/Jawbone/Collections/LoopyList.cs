@@ -353,7 +353,7 @@ public sealed class LoopyList<T>
     {
         var items = GetSpan();
         var count = items.CountFromEnd(predicate);
-        RemoveFront(count);
+        RemoveBack(count);
         return count;
     }
     
@@ -363,7 +363,7 @@ public sealed class LoopyList<T>
     {
         var items = GetSpan();
         var count = items.CountFromEnd(state, predicate);
-        RemoveFront(count);
+        RemoveBack(count);
         return count;
     }
 
